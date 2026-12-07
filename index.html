@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>서운마을 바이러스</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--bg:#0b0f17;--pn:#121826;--pn2:#1a2233;--ln:#2a3447;--fg:#e8edf5;--mu:#93a0b4;--ac:#22c55e;--rd:#e11d48;--or:#f97316;--gd:#eab308;--bl:#3b82f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Pretendard,-apple-system,"Malgun Gothic",sans-serif;font-size:15px;line-height:1.45}
+.wrap{max-width:1240px;margin:0 auto;padding:14px}.narrow{max-width:560px}
+.title{font-size:30px;margin:24px 0 4px;letter-spacing:-1px}.title b{color:var(--ac)}
+.muted{color:var(--mu)}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:14px;margin:0 0 12px}
+h3{margin:0 0 10px;font-size:16px}
+label{display:block;font-size:13px;color:var(--mu);margin-top:6px}
+input,select,textarea{width:100%;background:var(--pn2);border:1px solid var(--ln);color:var(--fg);border-radius:8px;padding:10px;font-size:15px;margin:4px 0 8px;font-family:inherit}
+textarea{min-height:64px;resize:vertical}
+.btn{background:var(--ac);color:#04130a;border:0;border-radius:8px;padding:10px 14px;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit}
+.btn.big{width:100%;padding:14px;font-size:16px;margin-top:6px}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--ln)}
+.btn.red{background:var(--rd);color:#fff}
+.btn.sm{padding:5px 9px;font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:360px 1fr;gap:12px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.badge{display:inline-block;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:700;background:var(--pn2);border:1px solid var(--ln)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:var(--pn);border-bottom:1px solid var(--ln);position:sticky;top:0;z-index:5}
+.code{font-size:28px;font-weight:800;letter-spacing:4px;color:var(--gd)}
+.cd{font-variant-numeric:tabular-nums;font-weight:800}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--ln);text-align:left;vertical-align:top}
+th{color:var(--mu);font-weight:600}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--ln);margin-bottom:10px;flex-wrap:wrap}
+.tab{padding:8px 12px;cursor:pointer;color:var(--mu);border-bottom:2px solid transparent}
+.tab.on{color:var(--fg);border-color:var(--ac)}
+.feed>div{padding:7px 0;border-bottom:1px dashed var(--ln);font-size:13px}
+.post{padding:8px 10px;background:var(--pn2);border-radius:8px;margin:6px 0}
+.post.sys{border-left:3px solid var(--gd)}
+.ann{border-left:3px solid var(--bl)}
+.role{border:2px solid var(--ac);border-radius:12px;padding:16px;text-align:center}
+.role.sp{border-color:var(--rd)}
+.bigtimer{font-size:64px;text-align:center}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:9;padding:12px}
+.modal>.card{width:min(600px,100%);max-height:90vh;overflow:auto;margin:0}
+.msg{padding:6px 10px;border-radius:8px;margin:4px 0;max-width:85%}
+.msg.me{background:#14361f;margin-left:auto}.msg.t{background:var(--pn2)}.msg.s{background:#3a2a07}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--gd);color:#111;padding:10px 16px;border-radius:8px;font-weight:700;z-index:10;display:none;max-width:90%}
+.ok{color:var(--ac)}.bad{color:var(--rd)}.warn{color:var(--gd)}
+.proj .ann div{font-size:22px}.proj .post{font-size:18px}
+.tally{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--ln)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const PREFIX = 'seounvirus26-';
+const RN = {spreader:'숨은 전파자', researcher:'연구원', health:'보건소장', reporter:'기자', citizen:'시민'};
+const RD = {
+  spreader:'전파자 팀입니다. 첫 번째 밤에 최초 감염자 1명을 정합니다. 2일째 밤부터 게임 중 한 번 헛소문 카드로 1명을 격리시킬 수 있습니다. 시민인 척하세요.',
+  researcher:'시민 팀입니다. 밤마다 1명을 골라 항체 검사를 합니다. 항체 보유자를 찾으면 선생님께 제조 미션을 신청하세요. 미션에 두 번 성공하면 치료제가 완성됩니다.',
+  health:'시민 팀입니다. 밤마다 1명에게 예방접종을 합니다. 접종받은 사람은 그날 밤 감염되지 않고, 그 방향의 전파도 멈춥니다. 자기 자신에게는 한 번만 쓸 수 있습니다.',
+  reporter:'시민 팀입니다. 밤마다 1명의 역할을 비공개로 확인합니다. 항체 여부는 알 수 없습니다.',
+  citizen:'시민 팀입니다. 게임 중 한 번 자가검사를 할 수 있습니다. 결과를 공개할지는 스스로 정합니다. 투표할 때는 반드시 근거를 쓰세요.'
+};
+const PH = {lobby:'대기실', night:'밤 · 행동 제출', morning:'아침 · 발표', meeting:'마을 회의 (오프라인)', vote:'격리 투표', end:'게임 종료'};
+const QUICK = ['근거가 구체적이어서 좋아요.', '친구의 외모나 사생활은 근거가 될 수 없어요.', '규칙을 다시 확인해 주세요.', '관찰 일지 잘 쓰고 있어요. 계속 기록해 주세요.', '지금 선택이 다른 사람에게 어떤 영향을 줄지 생각해 보세요.'];
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = n => {
+  const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < n; i++) s += c[Math.floor(Math.random() * c.length)];
+  return s;
+};
+const shuffle = a => {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+const range = (a, b) => {
+  const r = [];
+  for (let i = a; i <= b; i++) r.push(i);
+  return r;
+};
+const tm = t => new Date(t).toTimeString().slice(0, 5);
+let MODE = null;
+
+function paint(html) {
+  const keep = {};
+  document.querySelectorAll('[data-k]').forEach(e => {
+    keep[e.dataset.k] = e.type === 'checkbox' ? e.checked : e.value;
+  });
+  const scr = {};
+  document.querySelectorAll('[data-s]').forEach(e => { scr[e.dataset.s] = e.scrollTop; });
+  const ae = document.activeElement;
+  const ak = ae && ae.dataset ? ae.dataset.k : null;
+  let ss = null;
+  try { ss = ae ? ae.selectionStart : null; } catch (e) { ss = null; }
+  $('#app').innerHTML = html;
+  document.querySelectorAll('[data-k]').forEach(e => {
+    const k = e.dataset.k;
+    if (k in keep) {
+      if (e.type === 'checkbox') e.checked = keep[k];
+      else e.value = keep[k];
+    }
+  });
+  document.querySelectorAll('[data-s]').forEach(e => {
+    if (e.dataset.s in scr) e.scrollTop = scr[e.dataset.s];
+  });
+  if (ak) {
+    const e = document.querySelector('[data-k="' + ak + '"]');
+    if (e) {
+      e.focus();
+      try { if (ss != null) e.setSelectionRange(ss, ss); } catch (x) {}
+    }
+  }
+}
+
+function toast(t) {
+  let e = $('#toast');
+  if (!e) {
+    e = document.createElement('div');
+    e.id = 'toast';
+    e.className = 'toast';
+    document.body.appendChild(e);
+  }
+  e.textContent = t;
+  e.style.display = 'block';
+  clearTimeout(e._t);
+  e._t = setTimeout(() => { e.style.display = 'none'; }, 2800);
+}
+
+function postHTML(b, del) {
+  return '<div class="post ' + (b.sys ? 'sys' : '') + '"><b>' + esc(b.name) + '</b> <span class="muted">' + tm(b.t) + '</span>' +
+    (del ? ' <button class="btn ghost sm" onclick="hDel(\'' + b.id + '\')">삭제</button>' : '') +
+    '<div>' + esc(b.text) + '</div></div>';
+}
+
+function annHTML(a) {
+  return '<div class="card ann"><h3>' + esc(a.title) + '</h3>' + a.lines.map(l => '<div>' + esc(l) + '</div>').join('') + '</div>';
+}
+
+function msgHTML(tv) {
+  return m => {
+    const mine = tv ? m.from === 't' : m.from === 'me';
+    const who = m.from === 't' ? '선생님' : m.from === 's' ? '시스템' : (tv ? '학생' : '나');
+    return '<div class="msg ' + (mine ? 'me' : m.from === 's' ? 's' : 't') + '"><span class="muted" style="font-size:11px">' + who + ' · ' + tm(m.t) + '</span><div>' + esc(m.text) + '</div></div>';
+  };
+}
+
+function landing(code) {
+  MODE = null;
+  let saved = null;
+  try { saved = localStorage.sv_host ? JSON.parse(localStorage.sv_host) : null; } catch (e) { saved = null; }
+  paint('<div class="wrap narrow"><h1 class="title">서운마을 <b>바이러스</b></h1><p class="muted">도덕 수업 추리 게임 · 회의는 말로, 발표·투표·쪽지는 이 화면으로</p>' +
+    '<div class="card"><h3>학생 참여</h3><input data-k="jcode" id="jcode" placeholder="방 코드 (예: K7P2Q)" maxlength="6" style="text-transform:uppercase" value="' + esc(code || '') + '">' +
+    '<input data-k="jname" id="jname" placeholder="이름 (예: 홍길동)" maxlength="12"><button class="btn big" onclick="cJoin()">참여하기</button><div id="jmsg" class="bad"></div></div>' +
+    '<div class="card"><h3>교사</h3><div class="row"><button class="btn ghost" onclick="hCreate()">새 방 만들기</button>' +
+    (saved ? '<button class="btn ghost" onclick="hResume()">이전 방 이어서 하기 (' + esc(saved.code) + ')</button>' : '') +
+    '</div><p class="muted" style="font-size:13px">교사 화면은 수업이 끝날 때까지 닫지 마세요. 이 화면이 게임 서버 역할을 합니다.</p></div></div>');
+}
+
+/* ================= 교사(호스트) ================= */
+let S = null, peer = null, conns = {}, hostReady = false, proj = false, htab = 'players', syncT = null, hOpenPid = null, hostMsg = '', hFilter = 'all';
+
+function newState(code) {
+  return {code, phase:'lobby', round:0,
+    settings:{spreader:2, researcher:2, health:1, reporter:1, antibody:1, rounds:5, delay:2, vote:true, meetSec:240, rule:'majority'},
+    players:{}, board:[], ann:[], votes:{}, actions:{}, cure:0, timerEnd:0, boardOpen:true, feed:[], winner:null, winMsg:'', voteClosed:false, voteResult:null};
+}
+function newPlayer(tok, name) {
+  return {token:tok, pid:uid(8), name, num:0, role:null, anti:false, alive:true, inf:null, immune:false, selfUsed:false, rumorUsed:false, selfVac:false,
+    results:[], inbox:[], journal:[], online:true, isoDay:null, isoCause:'', unread:0};
+}
+const PL = () => Object.values(S.players);
+const byPid = pid => PL().find(p => p.pid === pid);
+
+function feed(kind, p, text) {
+  S.feed.unshift({t:Date.now(), kind, name:p ? p.name : '', pid:p ? p.pid : null, text});
+  if (S.feed.length > 500) S.feed.length = 500;
+}
+
+function sync() {
+  clearTimeout(syncT);
+  syncT = setTimeout(() => {
+    try { localStorage.sv_host = JSON.stringify(S); } catch (e) {}
+    for (const t in conns) {
+      const c = conns[t];
+      if (c && c.open && S.players[t]) {
+        try { c.send({type:'view', v:viewFor(t)}); } catch (e) {}
+      }
+    }
+    hRender();
+  }, 60);
+}
+
+function hCreate() { S = newState(uid(5)); openHost(false); }
+function hResume() {
+  try { S = JSON.parse(localStorage.sv_host); } catch (e) { alert('저장된 방을 불러오지 못했습니다.'); return; }
+  openHost(true);
+}
+function hCloseRoom() {
+  if (!confirm('방을 닫을까요? 저장된 게임 기록도 지워집니다.')) return;
+  localStorage.removeItem('sv_host');
+  if (peer) peer.destroy();
+  peer = null; S = null; conns = {};
+  landing('');
+}
+
+function openHost(resume) {
+  MODE = 'host';
+  if (peer) { try { peer.destroy(); } catch (e) {} }
+  hostReady = false; conns = {};
+  PL().forEach(p => { p.online = false; });
+  peer = new Peer(PREFIX + S.code, {debug:1});
+  peer.on('open', () => { hostReady = true; hostMsg = ''; hRender(); });
+  peer.on('connection', conn => {
+    conn.on('data', d => hData(conn, d));
+    conn.on('close', () => {
+      const t = conn._tok;
+      if (t && conns[t] === conn) {
+        delete conns[t];
+        if (S.players[t]) S.players[t].online = false;
+        sync();
+      }
+    });
+  });
+  peer.on('disconnected', () => {
+    hostReady = false; hRender();
+    setTimeout(() => { try { if (peer && !peer.destroyed) peer.reconnect(); } catch (e) {} }, 1500);
+  });
+  peer.on('error', e => {
+    if (e.type === 'unavailable-id') {
+      if (resume) {
+        hostMsg = '같은 방 코드가 아직 서버에 남아 있습니다. 5초 뒤 다시 연결합니다.';
+        hRender();
+        setTimeout(() => openHost(true), 5000);
+      } else {
+        S.code = uid(5);
+        openHost(false);
+      }
+    } else if (e.type === 'peer-unavailable') {
+      /* 무시 */
+    } else {
+      hostMsg = '연결 오류(' + e.type + '). 인터넷 연결을 확인하세요.';
+      hRender();
+    }
+  });
+  hRender();
+  sync();
+}
+
+function hData(conn, d) {
+  if (!d || !d.type) return;
+  const err = m => { try { conn.send({type:'err', msg:m}); } catch (e) {} };
+  if (d.type === 'join') {
+    const tok = String(d.token || '');
+    const name = String(d.name || '').trim().slice(0, 12);
+    if (!tok || !name) { err('이름을 입력하세요.'); return; }
+    let p = S.players[tok];
+    if (!p) {
+      const same = PL().find(x => x.name === name);
+      if (same) {
+        const oc = conns[same.token];
+        if (same.online && oc && oc.open) { err('같은 이름의 학생이 이미 접속해 있습니다. 이름을 다르게 써 주세요.'); return; }
+        delete S.players[same.token];
+        same.token = tok;
+        S.players[tok] = same;
+        p = same;
+        feed('재접속', p, '다른 기기로 다시 접속했습니다.');
+      } else if (S.phase !== 'lobby') {
+        err('게임이 이미 시작되었습니다. 선생님께 말씀하세요.');
+        return;
+      } else {
+        p = newPlayer(tok, name);
+        S.players[tok] = p;
+        feed('입장', p, '대기실에 들어왔습니다.');
+      }
+    }
+    conns[tok] = conn;
+    conn._tok = tok;
+    p.online = true;
+    sync();
+    return;
+  }
+  const tok = conn._tok;
+  const p = tok && S.players[tok];
+  if (!p) return;
+  const now = Date.now();
+  const txt = v => String(v || '').trim().slice(0, 300);
+  const aliveP = x => (x && byPid(x) && byPid(x).alive) ? x : null;
+  if (d.type === 'act') {
+    if (S.phase !== 'night') { err('지금은 밤 행동 시간이 아닙니다.'); return; }
+    if (!p.alive) { err('격리된 사람은 밤 행동을 할 수 없습니다.'); return; }
+    const a = d.data || {};
+    const act = {
+      target: aliveP(a.target),
+      rumor: (p.role === 'spreader' && !p.rumorUsed && S.round > 0) ? aliveP(a.rumor) : null,
+      self: !!a.self && !p.selfUsed,
+      memo: txt(a.memo),
+      t: now
+    };
+    S.actions[p.pid] = act;
+    feed('밤 행동', p, descAct(p, act));
+    sync();
+    return;
+  }
+  if (d.type === 'vote') {
+    if (S.phase !== 'vote' || S.voteClosed) { err('지금은 투표 시간이 아닙니다.'); return; }
+    if (!p.alive) { err('격리된 사람은 투표할 수 없습니다.'); return; }
+    const t = byPid(d.target);
+    const r = txt(d.reason);
+    if (!t || !t.alive || t.pid === p.pid) { err('투표할 사람을 다시 고르세요.'); return; }
+    if (r.length < 5) { err('근거를 5자 이상 써 주세요.'); return; }
+    S.votes[p.pid] = {target:t.pid, reason:r, t:now};
+    feed('투표', p, '→ ' + t.name + ' | 근거: ' + r);
+    sync();
+    return;
+  }
+  if (d.type === 'post') {
+    if (!S.boardOpen) { err('지금은 발표 게시판이 닫혀 있습니다.'); return; }
+    if (!p.alive && S.phase !== 'end') { err('관찰단은 게시판에 쓸 수 없습니다. 관찰 일지를 써 주세요.'); return; }
+    const t = txt(d.text).slice(0, 150);
+    if (!t) return;
+    S.board.push({id:uid(6), name:p.name, text:t, t:now, sys:false});
+    feed('발표', p, t);
+    sync();
+    return;
+  }
+  if (d.type === 'note') {
+    const t = txt(d.text);
+    if (!t) return;
+    p.inbox.push({t:now, from:'me', text:t});
+    p.unread++;
+    feed('쪽지', p, t);
+    sync();
+    return;
+  }
+  if (d.type === 'journal') {
+    if (p.alive && S.phase !== 'end') return;
+    const t = txt(d.text);
+    if (!t) return;
+    p.journal.push({t:now, text:t});
+    p.unread++;
+    feed('관찰 일지', p, t);
+    sync();
+    return;
+  }
+  if (d.type === 'reveal') {
+    const r = p.results[d.idx];
+    if (!r || r.kind !== 'self' || r.revealed) return;
+    r.revealed = true;
+    const m = '[시스템 확인] ' + p.name + '님이 자가검사 결과를 공개했습니다: ' + (r.positive ? '양성(감염)' : '음성') + ' (' + (r.day === 0 ? '첫 번째' : r.day + '일째') + ' 밤 검사)';
+    S.board.push({id:uid(6), name:'시스템', text:m, t:now, sys:true});
+    feed('결과 공개', p, m);
+    sync();
+  }
+}
+
+function descAct(p, a) {
+  const nm = pid => (pid && byPid(pid)) ? byPid(pid).name : '-';
+  const parts = [];
+  if (p.role === 'spreader') {
+    if (S.round === 0) parts.push('최초 감염: ' + nm(a.target));
+    if (a.rumor) parts.push('헛소문: ' + nm(a.rumor));
+  } else if (p.role === 'researcher' && a.target) parts.push('항체 검사: ' + nm(a.target));
+  else if (p.role === 'health' && a.target) parts.push('예방접종: ' + nm(a.target));
+  else if (p.role === 'reporter' && a.target) parts.push('역할 확인: ' + nm(a.target));
+  if (a.self) parts.push('자가검사 신청');
+  if (a.memo) parts.push('메모: ' + a.memo);
+  return '[' + RN[p.role] + '] ' + (parts.join(' / ') || '행동 없음');
+}
+
+function viewFor(tok) {
+  const p = S.players[tok];
+  const ended = S.phase === 'end';
+  const lobby = S.phase === 'lobby';
+  const all = PL().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  const me = {pid:p.pid, name:p.name, alive:p.alive, num:lobby ? null : p.num, role:lobby ? null : p.role,
+    selfUsed:p.selfUsed, rumorUsed:p.rumorUsed, selfVac:p.selfVac, results:p.results, inbox:p.inbox, journal:p.journal,
+    act:S.actions[p.pid] || null, vote:S.votes[p.pid] || null, mates:[]};
+  if (!lobby && (p.role === 'spreader' || p.role === 'researcher')) {
+    me.mates = all.filter(x => x.role === p.role && x.pid !== p.pid).map(x => x.name);
+  }
+  return {code:S.code, phase:S.phase, round:S.round, rounds:S.settings.rounds,
+    timerLeft:S.phase === 'meeting' ? Math.max(0, S.timerEnd - Date.now()) : 0,
+    boardOpen:S.boardOpen, voteClosed:S.voteClosed, voteResult:S.voteResult, cure:S.cure, winner:S.winner, winMsg:S.winMsg,
+    ann:S.ann.slice(-10), board:S.board.slice(-60), voteCount:Object.keys(S.votes).length, aliveCount:all.filter(x => x.alive).length,
+    people:all.map(x => ({pid:x.pid, name:x.name, alive:x.alive, role:(!x.alive || ended) ? x.role : null, num:ended ? x.num : null, anti:ended ? x.anti : false, cause:x.isoCause})),
+    me};
+}
+
+function isolate(p, cause) {
+  p.alive = false;
+  p.isoDay = S.round;
+  p.isoCause = cause;
+  p.inbox.push({t:Date.now(), from:'s', text:'당신은 ' + cause + ' 격리되었습니다. 이제 관찰단입니다. 게임 중인 친구에게 말을 걸지 말고, 관찰 일지를 써 주세요.'});
+}
+
+function hStart() {
+  const ps = PL(), st = S.settings, n = ps.length;
+  const need = st.spreader + st.researcher + st.health + st.reporter + st.antibody;
+  if (n < need + 3) { alert('참가자가 부족합니다. 현재 ' + n + '명이고, 지금 설정으로는 최소 ' + (need + 3) + '명이 필요합니다.'); return; }
+  if (!confirm(n + '명으로 게임을 시작할까요? 시작한 뒤에는 새 학생이 들어올 수 없습니다.')) return;
+  const nums = shuffle(range(1, n));
+  const order = shuffle(ps.slice());
+  order.forEach((p, i) => {
+    Object.assign(p, {num:nums[i], role:'citizen', anti:false, alive:true, inf:null, immune:false, selfUsed:false, rumorUsed:false, selfVac:false, results:[], journal:[], isoDay:null, isoCause:''});
+  });
+  let k = 0;
+  const give = (r, c) => { for (let i = 0; i < c; i++) order[k++].role = r; };
+  give('spreader', st.spreader);
+  give('researcher', st.researcher);
+  give('health', st.health);
+  give('reporter', st.reporter);
+  for (let i = 0; i < st.antibody; i++) order[k++].anti = true;
+  order.forEach(p => { if (p.role === 'spreader') p.immune = true; });
+  Object.assign(S, {phase:'night', round:0, actions:{}, votes:{}, cure:0, winner:null, winMsg:'', voteClosed:false, voteResult:null, board:[],
+    ann:[{day:0, title:'게임 시작', lines:['역할 카드는 혼자만 확인하세요.', '첫 번째 밤입니다. 모두 밤 행동 쪽지를 제출하세요.']}]});
+  feed('진행', null, '게임 시작 (' + n + '명)');
+  sync();
+}
+
+function hProcess() {
+  const P = PL();
+  const alive = P.filter(p => p.alive);
+  const miss = alive.filter(p => !S.actions[p.pid]).map(p => p.name);
+  if (miss.length && typeof confirm === 'function' && !confirm('아직 제출하지 않은 학생 ' + miss.length + '명: ' + miss.join(', ') + '\n그래도 밤 결과를 처리할까요?')) return;
+  const d = S.round, A = S.actions;
+  const vac = new Set();
+  alive.filter(p => p.role === 'health').forEach(p => {
+    const a = A[p.pid];
+    if (!a || !a.target || !byPid(a.target)) return;
+    if (a.target === p.pid) {
+      if (p.selfVac) return;
+      p.selfVac = true;
+    }
+    vac.add(a.target);
+    p.results.push({day:d, kind:'vac', text:byPid(a.target).name + '에게 예방접종을 했습니다.'});
+  });
+  if (d === 0) {
+    alive.filter(p => p.role === 'spreader').forEach(p => {
+      let t = byPid((A[p.pid] || {}).target);
+      if (!t || t.role === 'spreader') {
+        const c = alive.filter(x => x.role !== 'spreader' && x.inf === null);
+        t = c[Math.floor(Math.random() * c.length)];
+      }
+      if (!t) return;
+      if (t.inf === null && !t.immune && !t.anti) t.inf = 0;
+      p.results.push({day:d, kind:'sp', text:'최초 감염자로 ' + t.name + '을(를) 골랐습니다.'});
+    });
+  } else {
+    const ring = alive.slice().sort((a, b) => a.num - b.num);
+    const L = ring.length;
+    const src = ring.filter(x => x.inf !== null && x.inf < d);
+    const nextTo = (i, dir) => {
+      for (let s = 1; s < L; s++) {
+        const q = ring[((i + dir * s) % L + L) % L];
+        if (q.role !== 'spreader') return q;
+      }
+      return null;
+    };
+    src.forEach(s => {
+      const i = ring.indexOf(s);
+      [nextTo(i, -1), nextTo(i, 1)].forEach(nb => {
+        if (nb && nb !== s && nb.inf === null && !nb.immune && !nb.anti && !vac.has(nb.pid)) nb.inf = d;
+      });
+    });
+  }
+  const iso = [];
+  alive.filter(p => p.role === 'spreader' && !p.rumorUsed).forEach(p => {
+    const a = A[p.pid];
+    const t = a && byPid(a.rumor);
+    if (t && t.alive && t.role !== 'spreader' && !iso.find(x => x[0] === t)) {
+      p.rumorUsed = true;
+      iso.push([t, '헛소문으로']);
+      p.results.push({day:d, kind:'sp', text:'헛소문 카드로 ' + t.name + '을(를) 격리시켰습니다.'});
+    }
+  });
+  alive.forEach(p => {
+    const a = A[p.pid] || {};
+    const t = byPid(a.target);
+    if (p.role === 'researcher' && t) {
+      const ok = t.anti;
+      p.results.push({day:d, kind:'res', text:t.name + ': ' + (ok ? '항체 보유자입니다! 선생님께 제조 미션을 신청하세요.' : '항체가 없습니다.')});
+      if (ok) feed('알림', p, '연구원이 항체 보유자(' + t.name + ')를 찾았습니다. 제조 미션을 준비하세요.');
+    }
+    if (p.role === 'reporter' && t) {
+      p.results.push({day:d, kind:'rep', text:t.name + '의 역할: ' + RN[t.role]});
+    }
+    if (a.self && !p.selfUsed) {
+      p.selfUsed = true;
+      const pos = p.inf !== null;
+      p.results.push({day:d, kind:'self', positive:pos, revealed:false, text:'자가검사 결과: ' + (pos ? '양성(감염됨)' : '음성(감염되지 않음)')});
+    }
+  });
+  S.round = d + 1;
+  const day = S.round;
+  iso.forEach(x => isolate(x[0], x[1]));
+  PL().filter(p => p.alive && p.inf !== null && p.inf <= day - S.settings.delay).forEach(p => {
+    isolate(p, '증상 발현으로');
+    iso.push([p, '증상 발현으로']);
+  });
+  const infected = PL().filter(p => p.alive && p.inf !== null).length;
+  const lines = iso.length ? iso.map(x => x[0].name + ' — ' + x[1] + ' 격리 (역할: ' + RN[x[0].role] + ')') : ['밤사이 격리된 사람이 없습니다.'];
+  lines.push('아직 증상 없이 감염된 사람: ' + infected + '명');
+  lines.push('치료제 진행: ' + S.cure + '/2');
+  S.ann.push({day, title:day + '일째 아침 발표', lines});
+  S.actions = {}; S.votes = {}; S.voteClosed = false; S.voteResult = null;
+  S.phase = 'morning';
+  feed('진행', null, day + '일째 아침: ' + lines.join(' / '));
+  checkWin();
+  sync();
+}
+
+function hMeeting() { S.phase = 'meeting'; S.timerEnd = Date.now() + S.settings.meetSec * 1000; sync(); }
+function hAddTime(s) { S.timerEnd = Math.max(Date.now(), S.timerEnd) + s * 1000; sync(); }
+function hVote() { S.phase = 'vote'; S.votes = {}; S.voteClosed = false; S.voteResult = null; sync(); }
+function tally() {
+  const c = {};
+  Object.values(S.votes).forEach(v => { c[v.target] = (c[v.target] || 0) + 1; });
+  return Object.entries(c).sort((a, b) => b[1] - a[1]);
+}
+function hCloseVote() {
+  const tl = tally();
+  const alive = PL().filter(p => p.alive).length;
+  let target = null, msg;
+  if (!tl.length) msg = '투표가 없어 아무도 격리되지 않았습니다.';
+  else {
+    const pid = tl[0][0], c = tl[0][1];
+    const tie = tl[1] && tl[1][1] === c;
+    const need = S.settings.rule === 'majority' ? Math.floor(alive / 2) + 1 : 1;
+    if (tie) msg = '최다 득표가 동점(' + c + '표)이라 아무도 격리되지 않았습니다.';
+    else if (c < need) msg = '최다 득표는 ' + byPid(pid).name + ' ' + c + '표입니다. 과반(' + need + '표)에 못 미쳐 아무도 격리되지 않았습니다.';
+    else target = byPid(pid);
+  }
+  if (target) {
+    isolate(target, '투표로');
+    msg = target.name + ' 격리 (' + tl[0][1] + '표). ' + (target.role === 'spreader' ? '숨은 전파자였습니다!' : '무고한 시민이 격리되었습니다. (역할: ' + RN[target.role] + ')');
+  }
+  S.voteClosed = true;
+  S.voteResult = {msg, tally:tl.map(x => ({name:byPid(x[0]).name, c:x[1]}))};
+  S.ann.push({day:S.round, title:S.round + '일째 격리 투표 결과', lines:[msg]});
+  feed('진행', null, msg);
+  checkWin();
+  sync();
+}
+function hNight() {
+  if (S.round >= S.settings.rounds) {
+    const sp = PL().filter(p => p.role === 'spreader' && p.alive);
+    endGame(sp.length ? 'spreader' : 'citizen', sp.length ? '마지막 날까지 숨은 전파자 ' + sp.length + '명이 남았습니다.' : '숨은 전파자를 모두 찾았습니다.');
+    return;
+  }
+  S.phase = 'night';
+  S.actions = {};
+  S.ann.push({day:S.round, title:S.round + '일째 밤', lines:['밤 행동 쪽지를 제출하세요.']});
+  sync();
+}
+function endGame(w, m) {
+  S.phase = 'end'; S.winner = w; S.winMsg = m;
+  S.ann.push({day:S.round, title:'게임 종료', lines:[(w === 'citizen' ? '시민 팀 승리! ' : '전파자 팀 승리! ') + m]});
+  feed('진행', null, '게임 종료: ' + m);
+  sync();
+}
+function checkWin() {
+  if (S.phase === 'end') return true;
+  const ps = PL(), sp = ps.filter(p => p.role === 'spreader');
+  if (sp.length && sp.every(p => !p.alive)) { endGame('citizen', '숨은 전파자가 모두 격리되었습니다.'); return true; }
+  if (S.cure >= 2) { endGame('citizen', '치료제가 완성되었습니다.'); return true; }
+  const sa = sp.filter(p => p.alive).length;
+  const ca = ps.filter(p => p.alive && p.role !== 'spreader').length;
+  if (ca <= sa) { endGame('spreader', '남은 시민 수가 전파자 수 이하가 되었습니다.'); return true; }
+  return false;
+}
+function hCure(dv) {
+  S.cure = Math.max(0, Math.min(2, S.cure + dv));
+  const m = '제조 미션 ' + (dv > 0 ? '성공' : '기록 취소') + ' — 치료제 ' + S.cure + '/2';
+  S.board.push({id:uid(6), name:'시스템', text:m, t:Date.now(), sys:true});
+  feed('진행', null, m);
+  checkWin();
+  sync();
+}
+function hIso(pid) {
+  const p = byPid(pid);
+  if (!p) return;
+  if (p.alive) {
+    if (!confirm(p.name + ' 학생을 격리할까요?')) return;
+    isolate(p, '선생님 판정으로');
+    S.ann.push({day:S.round, title:'선생님 판정', lines:[p.name + ' 격리 (역할: ' + RN[p.role] + ')']});
+    checkWin();
+  } else {
+    if (!confirm(p.name + ' 학생을 게임에 복귀시킬까요?')) return;
+    p.alive = true; p.isoCause = ''; p.inf = null;
+  }
+  sync();
+}
+function hKick(pid) {
+  const p = byPid(pid);
+  if (!p || !confirm(p.name + ' 학생을 내보낼까요?')) return;
+  const c = conns[p.token];
+  if (c) {
+    try { c.send({type:'err', msg:'선생님이 대기실에서 내보냈습니다. 이름을 확인하고 다시 참여하세요.'}); } catch (e) {}
+    delete conns[p.token];
+  }
+  delete S.players[p.token];
+  sync();
+}
+function hReset() {
+  if (!confirm('같은 학생들로 새 게임을 준비할까요? 이번 게임 기록은 지워집니다.')) return;
+  PL().forEach(p => Object.assign(p, {num:0, role:null, anti:false, alive:true, inf:null, immune:false, selfUsed:false, rumorUsed:false, selfVac:false, results:[], journal:[], isoDay:null, isoCause:''}));
+  Object.assign(S, {phase:'lobby', round:0, board:[], ann:[], votes:{}, actions:{}, cure:0, winner:null, winMsg:'', voteClosed:false, voteResult:null});
+  sync();
+}
+function hOpen(pid) { hOpenPid = pid; const p = byPid(pid); if (p) p.unread = 0; sync(); }
+function hSendTo(pid, t) {
+  const p = byPid(pid);
+  if (!p || !t) return;
+  p.inbox.push({t:Date.now(), from:'t', text:t});
+  feed('피드백', p, t);
+  sync();
+}
+function hSend(pid) {
+  const el = $('#tmsg');
+  const t = (el && el.value || '').trim();
+  if (!t) return;
+  el.value = '';
+  hSendTo(pid, t);
+}
+function hSendText(pid, i) { hSendTo(pid, QUICK[i]); }
+function hBroadcast() {
+  const t = prompt('모든 학생에게 보낼 메시지를 쓰세요.');
+  if (!t) return;
+  PL().forEach(p => p.inbox.push({t:Date.now(), from:'t', text:'[전체] ' + t}));
+  feed('전체 메시지', null, t);
+  sync();
+}
+function hDel(id) { S.board = S.board.filter(b => b.id !== id); sync(); }
+function hSet(k, v) { S.settings[k] = v; sync(); }
+
+function ringSVG() {
+  const ps = PL().filter(p => p.num).sort((a, b) => a.num - b.num);
+  const n = ps.length;
+  if (!n) return '<p class="muted">게임이 시작되면 비밀 번호 순서대로 원형 지도가 나타납니다.</p>';
+  const R = 205, cx = 290, cy = 270;
+  let s = '<svg viewBox="0 0 580 560" width="100%" style="max-width:620px">';
+  ps.forEach((p, i) => {
+    const a = -Math.PI / 2 + i * 2 * Math.PI / n;
+    const x = cx + R * Math.cos(a), y = cy + R * Math.sin(a);
+    const lx = cx + (R + 40) * Math.cos(a), ly = cy + (R + 40) * Math.sin(a);
+    const col = !p.alive ? '#4b5563' : p.role === 'spreader' ? '#e11d48' : p.inf !== null ? '#f97316' : '#2563eb';
+    s += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="16" fill="' + col + '" stroke="' + (p.anti ? '#eab308' : '#0b0f17') + '" stroke-width="' + (p.anti ? 4 : 2) + '"/>';
+    s += '<text x="' + x.toFixed(1) + '" y="' + (y + 5).toFixed(1) + '" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">' + p.num + '</text>';
+    s += '<text x="' + lx.toFixed(1) + '" y="' + (ly + 4).toFixed(1) + '" text-anchor="middle" font-size="11" fill="#c7d0dd">' + esc(p.name) + (p.inf !== null ? '(' + p.inf + ')' : '') + '</text>';
+  });
+  s += '<text x="290" y="262" text-anchor="middle" font-size="14" fill="#93a0b4">비밀 번호 원형 배치</text>';
+  s += '<text x="290" y="284" text-anchor="middle" font-size="12" fill="#93a0b4">괄호 = 감염된 밤</text></svg>';
+  s += '<div class="row" style="font-size:12px"><span class="badge" style="color:#60a5fa">● 정상</span><span class="badge" style="color:#f97316">● 감염</span><span class="badge" style="color:#e11d48">● 전파자</span><span class="badge">● 격리(회색)</span><span class="badge" style="color:#eab308">○ 노란 테두리 = 항체</span></div>';
+  return s;
+}
+
+function ctrlHTML() {
+  const st = S.settings, ps = PL(), alive = ps.filter(p => p.alive);
+  let h = '<div class="card">';
+  if (S.phase === 'lobby') {
+    h += '<h3>게임 설정</h3>';
+    const sel = (k, l, opts, fmt) => '<div class="row" style="justify-content:space-between"><span>' + l + '</span><select style="width:130px" onchange="hSet(\'' + k + '\',' + (typeof st[k] === 'boolean' ? 'this.value===\'1\'' : (typeof st[k] === 'number' ? '+this.value' : 'this.value')) + ')">' +
+      opts.map(v => '<option value="' + (typeof v === 'boolean' ? (v ? 1 : 0) : v) + '" ' + (v === st[k] ? 'selected' : '') + '>' + (fmt ? fmt(v) : v) + '</option>').join('') + '</select></div>';
+    h += sel('spreader', '숨은 전파자', range(1, 4), v => v + '명');
+    h += sel('researcher', '연구원', range(0, 3), v => v + '명');
+    h += sel('health', '보건소장', range(0, 2), v => v + '명');
+    h += sel('reporter', '기자', range(0, 2), v => v + '명');
+    h += sel('antibody', '항체 보유자', range(0, 2), v => v + '명');
+    h += sel('rounds', '진행 일수', range(2, 8), v => v + '일');
+    h += sel('delay', '감염 → 격리', range(1, 3), v => '밤 ' + v + '번 뒤');
+    h += sel('meetSec', '회의 시간', [120, 180, 240, 300, 420], v => (v / 60) + '분');
+    h += sel('vote', '격리 투표', [true, false], v => v ? '사용' : '사용 안 함');
+    h += sel('rule', '격리 기준', ['majority', 'plurality'], v => v === 'majority' ? '과반 득표' : '최다 득표');
+    h += '<button class="btn big" onclick="hStart()">게임 시작 (' + ps.length + '명)</button>';
+  } else if (S.phase === 'night') {
+    const miss = alive.filter(p => !S.actions[p.pid]);
+    h += '<h3>' + (S.round === 0 ? '첫 번째' : S.round + '일째') + ' 밤</h3><p>제출 <b>' + (alive.length - miss.length) + '/' + alive.length + '</b></p>' +
+      (miss.length ? '<p class="muted">미제출: ' + miss.map(p => esc(p.name)).join(', ') + '</p>' : '<p class="ok">전원 제출했습니다.</p>') +
+      '<button class="btn big" onclick="hProcess()">밤 결과 처리 → 아침 발표</button>';
+  } else if (S.phase === 'morning') {
+    h += '<h3>' + S.round + '일째 아침</h3><p class="muted">학생 화면에 아침 발표가 떠 있습니다. 학생 발표는 발표 게시판에 올라옵니다.</p>' +
+      '<button class="btn big" onclick="hMeeting()">마을 회의 시작 (' + (st.meetSec / 60) + '분)</button>';
+  } else if (S.phase === 'meeting') {
+    h += '<h3>마을 회의 (오프라인)</h3><div class="bigtimer cd" data-end="' + S.timerEnd + '"></div><div class="row"><button class="btn ghost sm" onclick="hAddTime(60)">+1분</button><button class="btn ghost sm" onclick="hAddTime(30)">+30초</button></div>' +
+      '<button class="btn big" onclick="' + (st.vote ? 'hVote()' : 'hNight()') + '">' + (st.vote ? '격리 투표 시작' : (S.round >= st.rounds ? '최종 판정' : '밤으로')) + '</button>';
+  } else if (S.phase === 'vote') {
+    const tl = tally();
+    h += '<h3>' + S.round + '일째 격리 투표</h3><p>투표 <b>' + Object.keys(S.votes).length + '/' + alive.length + '</b></p>';
+    h += tl.map(x => {
+      const t = byPid(x[0]);
+      const rs = Object.entries(S.votes).filter(v => v[1].target === x[0]).map(v => '<div class="muted" style="font-size:12px">· ' + esc(byPid(v[0]) ? byPid(v[0]).name : '') + ': ' + esc(v[1].reason) + '</div>').join('');
+      return '<div class="tally"><b>' + esc(t ? t.name : '') + '</b><b>' + x[1] + '표</b></div>' + rs;
+    }).join('') || '<p class="muted">아직 투표가 없습니다.</p>';
+    if (!S.voteClosed) h += '<button class="btn big red" onclick="hCloseVote()">투표 마감 · 결과 발표</button>';
+    else h += '<p class="warn">' + esc(S.voteResult.msg) + '</p><button class="btn big" onclick="hNight()">' + (S.round >= st.rounds ? '최종 판정' : '밤으로') + '</button>';
+  } else if (S.phase === 'end') {
+    h += '<h3>게임 종료</h3><p style="font-size:20px" class="' + (S.winner === 'citizen' ? 'ok' : 'bad') + '">' + (S.winner === 'citizen' ? '시민 팀 승리' : '전파자 팀 승리') + '</p><p>' + esc(S.winMsg) + '</p>' +
+      '<button class="btn big" onclick="hReset()">같은 학생들로 새 게임</button>';
+  }
+  h += '</div>';
+  if (S.phase !== 'lobby') {
+    h += '<div class="card"><h3>진행 도구</h3><div class="row"><span>치료제 ' + S.cure + '/2</span><button class="btn sm" onclick="hCure(1)">제조 미션 성공 +1</button><button class="btn ghost sm" onclick="hCure(-1)">취소 -1</button></div>' +
+      '<div class="row" style="margin-top:8px"><button class="btn ghost sm" onclick="S.boardOpen=!S.boardOpen;sync()">발표 게시판 ' + (S.boardOpen ? '닫기' : '열기') + '</button><button class="btn ghost sm" onclick="hBroadcast()">전체 메시지</button></div></div>';
+  }
+  h += '<div class="card"><div class="row"><button class="btn ghost sm" onclick="hCloseRoom()">방 닫기</button></div></div>';
+  return h;
+}
+
+function statusHTML(p) {
+  if (!p.role) return '-';
+  if (!p.alive) return '<span class="muted">격리 (' + p.isoDay + '일, ' + esc(p.isoCause.replace(/으?로$/, '')) + ')</span>';
+  if (p.inf !== null) return '<span style="color:#f97316">감염 (' + (p.inf === 0 ? '첫' : p.inf + '일째') + ' 밤)</span>';
+  return '<span class="ok">정상</span>';
+}
+
+function tabHTML() {
+  const ps = PL().sort((a, b) => (a.num || 0) - (b.num || 0) || a.name.localeCompare(b.name, 'ko'));
+  const unread = ps.reduce((s, p) => s + p.unread, 0);
+  const T = [['players', '참가자' + (unread ? ' (' + unread + ')' : '')], ['map', '감염 지도'], ['feed', '실시간 제출'], ['board', '발표 게시판 (' + S.board.length + ')'], ['ann', '발표 기록']];
+  let h = '<div class="tabs">' + T.map(x => '<div class="tab ' + (htab === x[0] ? 'on' : '') + '" onclick="htab=\'' + x[0] + '\';hRender()">' + x[1] + '</div>').join('') + '</div>';
+  if (htab === 'players') {
+    h += '<table><tr><th>번호</th><th>이름</th><th>역할</th><th>상태</th><th>접속</th><th>제출</th><th></th></tr>' + ps.map(p => {
+      const sub = S.phase === 'night' ? (S.actions[p.pid] ? '<span class="ok">밤 ✓</span>' : (p.alive ? '<span class="muted">–</span>' : '')) : S.phase === 'vote' ? (S.votes[p.pid] ? '<span class="ok">투표 ✓</span>' : '') : '';
+      return '<tr><td>' + (p.num || '-') + '</td><td>' + esc(p.name) + '</td><td>' + (p.role ? RN[p.role] + (p.anti ? ' <span class="warn">★항체</span>' : '') : '-') + '</td><td>' + statusHTML(p) + '</td><td>' +
+        (p.online ? '<span class="ok">●</span>' : '<span class="muted">○</span>') + '</td><td>' + sub + '</td><td><div class="row">' +
+        '<button class="btn ghost sm" onclick="hOpen(\'' + p.pid + '\')">쪽지' + (p.unread ? ' <b class="warn">' + p.unread + '</b>' : '') + '</button>' +
+        (S.phase !== 'lobby' && S.phase !== 'end' ? '<button class="btn ghost sm" onclick="hIso(\'' + p.pid + '\')">' + (p.alive ? '격리' : '복귀') + '</button>' : '') +
+        (S.phase === 'lobby' ? '<button class="btn ghost sm" onclick="hKick(\'' + p.pid + '\')">내보내기</button>' : '') + '</div></td></tr>';
+    }).join('') + '</table>' + (ps.length ? '' : '<p class="muted">아직 들어온 학생이 없습니다.</p>');
+  } else if (htab === 'map') {
+    h += ringSVG();
+  } else if (htab === 'feed') {
+    const kinds = ['all', '밤 행동', '투표', '쪽지', '관찰 일지', '발표', '알림', '진행'];
+    h += '<div class="row">' + kinds.map(k => '<button class="btn ' + (hFilter === k ? '' : 'ghost') + ' sm" onclick="hFilter=\'' + k + '\';hRender()">' + (k === 'all' ? '전체' : k) + '</button>').join('') + '</div>';
+    const list = S.feed.filter(f => hFilter === 'all' || f.kind === hFilter).slice(0, 200);
+    h += '<div class="feed" data-s="feed" style="max-height:640px;overflow:auto">' + (list.map(f => '<div><span class="muted">' + tm(f.t) + '</span> <span class="badge">' + esc(f.kind) + '</span> ' +
+      (f.pid ? '<a href="#" style="color:#93c5fd" onclick="hOpen(\'' + f.pid + '\');return false">' + esc(f.name) + '</a> ' : '') + esc(f.text) + '</div>').join('') || '<p class="muted">아직 기록이 없습니다.</p>') + '</div>';
+  } else if (htab === 'board') {
+    h += S.board.slice().reverse().map(b => postHTML(b, true)).join('') || '<p class="muted">아직 발표가 없습니다.</p>';
+  } else {
+    h += S.ann.slice().reverse().map(annHTML).join('') || '<p class="muted">아직 발표가 없습니다.</p>';
+  }
+  return h;
+}
+
+function modalHTML() {
+  const p = byPid(hOpenPid);
+  if (!p) return '';
+  return '<div class="modal" onclick="if(event.target===this){hOpenPid=null;hRender()}"><div class="card" data-s="modal"><div class="row" style="justify-content:space-between"><h3>' + esc(p.name) +
+    (p.num ? ' · ' + p.num + '번' : '') + (p.role ? ' · ' + RN[p.role] + (p.anti ? ' ★항체' : '') : '') + '</h3><button class="btn ghost sm" onclick="hOpenPid=null;hRender()">닫기</button></div>' +
+    (p.results.length ? '<div class="muted">이 학생이 받은 결과</div>' + p.results.map(r => '<div class="post">' + (r.day === 0 ? '첫 번째 밤 · ' : r.day + '일째 밤 · ') + esc(r.text) + (r.revealed ? ' <span class="warn">(공개함)</span>' : '') + '</div>').join('') : '') +
+    (p.journal.length ? '<div class="muted" style="margin-top:8px">관찰 일지</div>' + p.journal.map(j => '<div class="post"><span class="muted">' + tm(j.t) + '</span> ' + esc(j.text) + '</div>').join('') : '') +
+    '<div class="muted" style="margin-top:8px">쪽지</div><div>' + (p.inbox.map(msgHTML(true)).join('') || '<p class="muted">쪽지가 없습니다.</p>') + '</div>' +
+    '<div class="muted" style="margin-top:8px">빠른 피드백</div><div class="row">' + QUICK.map((q, i) => '<button class="btn ghost sm" onclick="hSendText(\'' + p.pid + '\',' + i + ')">' + esc(q) + '</button>').join('') + '</div>' +
+    '<textarea data-k="tmsg" id="tmsg" placeholder="피드백을 직접 쓰기"></textarea><button class="btn" onclick="hSend(\'' + p.pid + '\')">보내기</button></div></div>';
+}
+
+function projHTML(link) {
+  const ps = PL().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  const last = S.ann[S.ann.length - 1];
+  const al = ps.filter(p => p.alive).length;
+  let left = '<div class="card"><h3>참여 방법</h3><p class="muted" style="word-break:break-all">' + esc(link) + '</p><div class="code" style="font-size:48px">' + S.code + '</div></div>';
+  if (S.phase === 'meeting') left += '<div class="card"><h3>마을 회의 · 화면을 내려놓고 말로 이야기하세요</h3><div class="bigtimer cd" data-end="' + S.timerEnd + '" style="font-size:96px"></div></div>';
+  if (S.phase === 'vote') left += '<div class="card"><h3>격리 투표</h3><p style="font-size:26px">' + Object.keys(S.votes).length + ' / ' + al + '명 투표</p>' + (S.voteResult ? '<p class="warn" style="font-size:22px">' + esc(S.voteResult.msg) + '</p>' : '') + '</div>';
+  if (S.phase === 'night') left += '<div class="card"><h3>밤 · 행동 쪽지 제출</h3><p style="font-size:26px">' + Object.keys(S.actions).length + ' / ' + al + '명 제출</p></div>';
+  left += '<div class="card"><h3>주민 (활동 ' + al + '명)</h3>' + ps.map(p => '<span class="badge" style="margin:2px;' + (p.alive ? '' : 'opacity:.45;text-decoration:line-through') + '">' + esc(p.name) + (!p.alive && p.role ? ' · ' + RN[p.role] : '') + '</span>').join('') + '</div>';
+  let right = (last ? annHTML(last) : '') + (S.phase === 'end' ? '<div class="card">' + ringSVG() + '</div>' : '') +
+    '<div class="card"><h3>발표 게시판</h3>' + (S.board.slice(-10).reverse().map(b => postHTML(b, false)).join('') || '<p class="muted">아직 발표가 없습니다.</p>') + '</div>';
+  return '<div class="wrap proj"><div class="grid"><div>' + left + '</div><div>' + right + '</div></div></div>';
+}
+
+function hRender() {
+  if (MODE !== 'host' || !S) return;
+  const st = S.settings, ps = PL();
+  const link = location.origin + location.pathname + '?code=' + S.code;
+  const top = '<div class="top"><div class="row"><span class="muted">방 코드</span><span class="code">' + S.code + '</span><span class="badge ' + (hostReady ? 'ok' : 'bad') + '">' + (hostReady ? '연결됨' : '연결 중…') + '</span><span class="badge">' + PH[S.phase] + '</span>' +
+    (S.round ? '<span class="badge">' + S.round + '/' + st.rounds + '일째</span>' : '') + '<span class="badge">치료제 ' + S.cure + '/2</span>' +
+    (S.phase === 'meeting' ? '<span class="cd" style="font-size:22px" data-end="' + S.timerEnd + '"></span>' : '') + '</div><div class="row"><span class="muted">접속 ' + ps.filter(p => p.online).length + '/' + ps.length + '</span>' +
+    '<button class="btn ' + (proj ? '' : 'ghost') + ' sm" onclick="proj=!proj;hRender()">' + (proj ? '교사 화면으로 돌아가기' : 'TV 발표 화면 (비밀 정보 숨김)') + '</button></div></div>';
+  if (proj) { paint(top + projHTML(link)); return; }
+  let warn = '';
+  if (hostMsg) warn += '<div class="card bad">' + esc(hostMsg) + '</div>';
+  if (location.protocol === 'file:') warn += '<div class="card warn">지금은 컴퓨터에 저장된 파일로 열려 있습니다. 학생들은 웹 주소로 들어와야 하니, 이 파일을 웹에 올린 주소로 교사 화면을 여세요.</div>';
+  else warn += '<div class="card"><span class="muted">학생 접속 주소</span> <b style="word-break:break-all">' + esc(link) + '</b></div>';
+  paint(top + '<div class="wrap">' + warn + '<div class="grid"><div>' + ctrlHTML() + '</div><div class="card">' + tabHTML() + '</div></div></div>' + (hOpenPid ? modalHTML() : ''));
+}
+
+/* ================= 학생(클라이언트) ================= */
+let V = null, cconn = null, cpeer = null, ccode = '', cname = '', cstat = '', showRole = false, ctab = 'game', seenInbox = -1, noteSeen = 0, retryT = null;
+let ctok = null;
+try { ctok = localStorage.sv_tok || (localStorage.sv_tok = uid(16)); } catch (e) { ctok = uid(16); }
+
+function cJoin() {
+  const code = ($('#jcode').value || '').trim().toUpperCase();
+  const name = ($('#jname').value || '').trim();
+  if (!code || !name) { $('#jmsg').textContent = '방 코드와 이름을 모두 입력하세요.'; return; }
+  ccode = code; cname = name;
+  localStorage.sv_code = code; localStorage.sv_name = name;
+  MODE = 'client'; seenInbox = -1;
+  cConnect();
+}
+function cLeave() {
+  localStorage.removeItem('sv_code');
+  clearTimeout(retryT);
+  MODE = null; V = null;
+  try { if (cpeer) cpeer.destroy(); } catch (e) {}
+  cpeer = null; cconn = null;
+  landing('');
+}
+function cRetry(ms) { clearTimeout(retryT); retryT = setTimeout(cConnect, ms); }
+function cConnect() {
+  if (MODE !== 'client') return;
+  if (!V) { cstat = cstat || '연결 중…'; cRender(); }
+  if (!cpeer || cpeer.destroyed) {
+    cpeer = new Peer();
+    cpeer.on('open', () => cOpenConn());
+    cpeer.on('error', e => {
+      if (e.type === 'peer-unavailable') {
+        cstat = '방을 찾을 수 없습니다. 방 코드를 확인하고, 선생님 화면이 켜져 있는지 확인하세요. 계속 다시 시도합니다.';
+        cRender();
+        cRetry(4000);
+      } else {
+        cstat = '연결 오류(' + e.type + '). 다시 시도합니다.';
+        cRender();
+        try { cpeer.destroy(); } catch (x) {}
+        cpeer = null;
+        cRetry(3000);
+      }
+    });
+    cpeer.on('disconnected', () => { try { if (cpeer && !cpeer.destroyed) cpeer.reconnect(); } catch (e) {} });
+  } else if (cpeer.open) {
+    cOpenConn();
+  } else {
+    cRetry(1500);
+  }
+}
+function cOpenConn() {
+  if (MODE !== 'client' || !cpeer) return;
+  if (cconn && cconn.open) return;
+  const c = cpeer.connect(PREFIX + ccode, {reliable:true});
+  cconn = c;
+  c.on('open', () => { cstat = ''; c.send({type:'join', token:ctok, name:cname}); cRender(); });
+  c.on('data', d => {
+    if (!d) return;
+    if (d.type === 'view') { d.v._recv = Date.now(); V = d.v; cRender(); }
+    else if (d.type === 'err') { toast(d.msg); if (!V) { cstat = d.msg; cRender(); } }
+  });
+  c.on('close', () => {
+    if (cconn === c) {
+      cconn = null;
+      cstat = '연결이 끊겼습니다. 다시 연결하는 중…';
+      cRender();
+      cRetry(2500);
+    }
+  });
+}
+function cs(o) {
+  if (cconn && cconn.open) { cconn.send(o); return true; }
+  toast('연결이 끊겨 있습니다. 잠시 뒤 다시 시도하세요.');
+  return false;
+}
+function gv(id) {
+  const e = $('#' + id);
+  if (!e) return '';
+  return e.type === 'checkbox' ? e.checked : e.value;
+}
+function cAct() {
+  const data = {target:gv('a_target'), rumor:gv('a_rumor'), self:gv('a_self'), memo:gv('a_memo')};
+  if (V.me.role === 'spreader' && V.round === 0 && !data.target) { toast('최초 감염자를 고르세요.'); return; }
+  if (cs({type:'act', data})) toast('제출했습니다. 선생님이 처리하기 전까지는 다시 제출해 고칠 수 있습니다.');
+}
+function cVote() {
+  const t = gv('v_target'), r = String(gv('v_reason')).trim();
+  if (!t) { toast('투표할 사람을 고르세요.'); return; }
+  if (r.length < 5) { toast('근거를 5자 이상 써 주세요.'); return; }
+  if (cs({type:'vote', target:t, reason:r})) toast('투표했습니다. 마감 전까지 바꿀 수 있습니다.');
+}
+function cSendBox(id, type, okMsg) {
+  const e = $('#' + id);
+  const t = e ? e.value.trim() : '';
+  if (!t) return;
+  if (cs({type, text:t})) { e.value = ''; toast(okMsg); }
+}
+function cReveal(i) {
+  if (confirm('자가검사 결과를 발표 게시판에 공개할까요? 되돌릴 수 없습니다.')) cs({type:'reveal', idx:i});
+}
+
+function nightForm() {
+  const m = V.me, r = m.role;
+  const others = V.people.filter(p => p.alive && p.pid !== m.pid);
+  const notMate = others.filter(p => m.mates.indexOf(p.name) < 0);
+  const opt = (list, ph) => '<option value="">' + ph + '</option>' + list.map(p => '<option value="' + p.pid + '">' + esc(p.name) + '</option>').join('');
+  let h = '<div class="card"><h3>' + (V.round === 0 ? '첫 번째' : V.round + '일째') + ' 밤 · 행동 쪽지</h3><p class="muted" style="font-size:13px">모두가 무언가를 제출합니다. 주변 친구에게 화면이 보이지 않게 하세요.</p>';
+  if (r === 'spreader') {
+    if (V.round === 0) h += '<label>최초 감염자 (필수)</label><select data-k="a_target" id="a_target">' + opt(notMate, '고르세요') + '</select>';
+    else h += m.rumorUsed ? '<p class="muted">헛소문 카드를 이미 썼습니다.</p>' : '<label>헛소문 카드 (게임 중 1번, 쓰지 않으려면 그대로 두기)</label><select data-k="a_rumor" id="a_rumor">' + opt(notMate, '사용하지 않음') + '</select>';
+  }
+  if (r === 'researcher') h += '<label>항체 검사할 사람</label><select data-k="a_target" id="a_target">' + opt(others, '고르세요') + '</select>';
+  if (r === 'health') {
+    const list = (m.selfVac ? [] : [{pid:m.pid, name:m.name + ' (나 · 1번만)'}]).concat(others);
+    h += '<label>예방접종할 사람</label><select data-k="a_target" id="a_target">' + opt(list, '고르세요') + '</select>';
+  }
+  if (r === 'reporter') h += '<label>역할을 확인할 사람</label><select data-k="a_target" id="a_target">' + opt(others, '고르세요') + '</select>';
+  if (!m.selfUsed) h += '<label style="display:flex;gap:8px;align-items:center;color:var(--fg);font-size:15px"><input type="checkbox" style="width:auto;margin:0" data-k="a_self" id="a_self"> 자가검사 신청 (게임 중 1번)</label>';
+  h += '<label>의심 메모 · 선생님께 남길 말 (선택)</label><textarea data-k="a_memo" id="a_memo" placeholder="누가, 왜 의심되나요? 근거를 써 보세요."></textarea>';
+  if (m.act) h += '<p class="ok">제출 완료 · ' + tm(m.act.t) + ' (다시 제출하면 고쳐집니다)</p>';
+  h += '<button class="btn big" onclick="cAct()">밤 행동 제출</button></div>';
+  return h;
+}
+
+function phaseHTML() {
+  const m = V.me, ph = V.phase;
+  const lastAnn = V.ann[V.ann.length - 1];
+  if (ph === 'lobby') return '<div class="card"><h3>대기실</h3><p>선생님이 게임을 시작할 때까지 기다리세요.</p><p class="muted">들어온 친구 ' + V.people.length + '명: ' + V.people.map(p => esc(p.name)).join(', ') + '</p></div>';
+  if (ph === 'end') {
+    return '<div class="card"><h3>게임 종료</h3><p style="font-size:22px" class="' + (V.winner === 'citizen' ? 'ok' : 'bad') + '">' + (V.winner === 'citizen' ? '시민 팀 승리' : '전파자 팀 승리') + '</p><p>' + esc(V.winMsg) + '</p></div>' +
+      '<div class="card"><h3>모든 역할 공개</h3><table><tr><th>번호</th><th>이름</th><th>역할</th></tr>' + V.people.slice().sort((a, b) => a.num - b.num).map(p => '<tr><td>' + (p.num || '') + '</td><td>' + esc(p.name) + '</td><td>' + (RN[p.role] || '') + (p.anti ? ' ★항체' : '') + (p.alive ? '' : ' <span class="muted">(격리)</span>') + '</td></tr>').join('') + '</table></div>';
+  }
+  if (!m.alive) {
+    return '<div class="card" style="border-color:var(--gd)"><h3>관찰단</h3><p>격리되었습니다. 게임 중인 친구에게 말을 걸지 말고, 지켜본 것을 기록하세요.</p><ul class="muted" style="font-size:13px"><li>누가 근거 없이 다른 사람을 몰아갔나요?</li><li>누가 감염 사실을 밝힌 친구를 보호했나요?</li><li>격리될 때 내 기분은 어땠나요?</li></ul>' +
+      '<textarea data-k="journal" id="journal" placeholder="관찰 일지 쓰기"></textarea><button class="btn big" onclick="cSendBox(\'journal\',\'journal\',\'관찰 일지를 선생님께 보냈습니다.\')">관찰 일지 보내기</button>' +
+      (m.journal.length ? '<div class="muted" style="margin-top:8px">내가 쓴 일지</div>' + m.journal.map(j => '<div class="post"><span class="muted">' + tm(j.t) + '</span> ' + esc(j.text) + '</div>').join('') : '') + '</div>' + (lastAnn ? annHTML(lastAnn) : '');
+  }
+  if (ph === 'night') return nightForm();
+  if (ph === 'morning') return (lastAnn ? annHTML(lastAnn) : '') + '<div class="card"><p>발표할 것이 있으면 <b>발표 게시판</b> 탭에 올리세요. 곧 마을 회의가 시작됩니다.</p></div>';
+  if (ph === 'meeting') return '<div class="card" style="text-align:center"><h3>마을 회의 (오프라인)</h3><div class="bigtimer cd" data-left="' + V.timerLeft + '" data-recv="' + V._recv + '"></div><p>화면을 내려놓고 친구들과 <b>직접 말로</b> 이야기하세요.</p><p class="muted" style="font-size:13px">허용되는 거짓말은 내 역할을 숨기는 것뿐입니다. 친구의 외모나 사생활은 근거가 될 수 없습니다.</p></div>';
+  if (ph === 'vote') {
+    if (V.voteClosed) return '<div class="card"><h3>투표 결과</h3><p class="warn" style="font-size:18px">' + esc(V.voteResult ? V.voteResult.msg : '') + '</p>' + (V.voteResult ? V.voteResult.tally.map(x => '<div class="tally"><span>' + esc(x.name) + '</span><b>' + x.c + '표</b></div>').join('') : '') + '</div>';
+    const others = V.people.filter(p => p.alive && p.pid !== m.pid);
+    const vt = m.vote ? V.people.find(p => p.pid === m.vote.target) : null;
+    return '<div class="card"><h3>' + V.round + '일째 격리 투표</h3><p class="muted">' + V.voteCount + '/' + V.aliveCount + '명 투표</p><label>격리할 사람</label><select data-k="v_target" id="v_target"><option value="">고르세요</option>' +
+      others.map(p => '<option value="' + p.pid + '">' + esc(p.name) + '</option>').join('') + '</select><label>근거 (필수, 5자 이상)</label><textarea data-k="v_reason" id="v_reason" placeholder="왜 그렇게 생각하나요? 게임 속 행동을 근거로 쓰세요."></textarea>' +
+      (vt ? '<p class="ok">현재 내 투표: ' + esc(vt.name) + '</p>' : '') + '<button class="btn big red" onclick="cVote()">투표하기</button></div>';
+  }
+  return '';
+}
+
+function cRender() {
+  if (MODE !== 'client') return;
+  if (!V) {
+    paint('<div class="wrap narrow"><h1 class="title">서운마을 <b>바이러스</b></h1><div class="card"><p>' + esc(cstat || '연결 중…') + '</p><p class="muted">방 코드 ' + esc(ccode) + ' · ' + esc(cname) + '</p><button class="btn ghost" onclick="cLeave()">처음으로</button></div></div>');
+    return;
+  }
+  const m = V.me, ph = V.phase;
+  const tIn = m.inbox.filter(x => x.from !== 'me');
+  if (seenInbox < 0) seenInbox = m.inbox.length;
+  else if (m.inbox.length > seenInbox) {
+    const nw = m.inbox.slice(seenInbox).filter(x => x.from !== 'me');
+    if (nw.length) {
+      toast('새 쪽지: ' + nw[nw.length - 1].text.slice(0, 40));
+      try { if (navigator.vibrate) navigator.vibrate(150); } catch (e) {}
+    }
+    seenInbox = m.inbox.length;
+  }
+  if (ctab === 'note') noteSeen = tIn.length;
+  const newNote = tIn.length - noteSeen;
+  const top = '<div class="top"><div class="row"><b>' + esc(m.name) + '</b><span class="badge">' + PH[ph] + '</span>' + (V.round ? '<span class="badge">' + V.round + '/' + V.rounds + '일째</span>' : '') +
+    (ph !== 'lobby' ? '<span class="badge">치료제 ' + V.cure + '/2</span>' : '') + '</div><div class="row">' + (ph === 'meeting' ? '<span class="cd" style="font-size:20px" data-left="' + V.timerLeft + '" data-recv="' + V._recv + '"></span>' : '') +
+    '<span class="badge ' + (cstat ? 'bad' : 'ok') + '">' + (cstat ? '끊김' : '연결됨') + '</span></div></div>';
+  const T = [['game', '게임'], ['board', '발표 게시판'], ['note', '쪽지' + (newNote > 0 ? ' (' + newNote + ')' : '')], ['ann', '발표 기록']];
+  let h = top + '<div class="wrap narrow"><div class="tabs">' + T.map(x => '<div class="tab ' + (ctab === x[0] ? 'on' : '') + '" onclick="ctab=\'' + x[0] + '\';cRender()">' + x[1] + '</div>').join('') + '</div>';
+  if (ctab === 'game') {
+    if (m.role) {
+      if (!showRole) h += '<div class="card"><button class="btn ghost big" onclick="showRole=true;cRender()">내 역할 확인하기 (주변 친구가 보지 않게!)</button></div>';
+      else h += '<div class="card"><div class="role ' + (m.role === 'spreader' ? 'sp' : '') + '"><div class="muted">내 역할</div><div style="font-size:28px;font-weight:800">' + RN[m.role] + '</div><div class="warn" style="font-size:18px;margin:6px 0">비밀 번호 ' + m.num + '번</div><p style="text-align:left">' + RD[m.role] + '</p>' +
+        (m.mates.length ? '<p>같은 역할 친구: <b>' + m.mates.map(esc).join(', ') + '</b></p>' : '') + '<button class="btn ghost sm" onclick="showRole=false;cRender()">가리기</button></div></div>';
+    }
+    h += phaseHTML();
+    if (m.results.length) {
+      h += '<div class="card"><h3>나만 보는 결과</h3>' + m.results.map((r, i) => '<div class="post">' + (r.day === 0 ? '첫 번째 밤 · ' : r.day + '일째 밤 · ') + esc(r.text) +
+        (r.kind === 'self' ? (r.revealed ? ' <span class="warn">(공개함)</span>' : (m.alive ? ' <button class="btn ghost sm" onclick="cReveal(' + i + ')">결과 공개하기</button>' : '')) : '') + '</div>').join('') +
+        '<p class="muted" style="font-size:12px">자가검사 결과는 공개할지 스스로 정합니다. 공개하면 시스템이 확인한 결과로 게시판에 올라갑니다.</p></div>';
+    }
+  } else if (ctab === 'board') {
+    if (V.boardOpen && m.alive && ph !== 'lobby') h += '<div class="card"><textarea data-k="post" id="post" maxlength="150" placeholder="모두에게 발표할 내용 (150자)"></textarea><button class="btn" onclick="cSendBox(\'post\',\'post\',\'발표를 올렸습니다.\')">발표 올리기</button></div>';
+    else h += '<div class="card muted">' + (!m.alive ? '관찰단은 게시판에 쓸 수 없습니다.' : '지금은 게시판에 쓸 수 없습니다.') + '</div>';
+    h += V.board.slice().reverse().map(b => postHTML(b, false)).join('') || '<p class="muted">아직 발표가 없습니다.</p>';
+  } else if (ctab === 'note') {
+    h += '<div class="card"><h3>선생님과 쪽지</h3><p class="muted" style="font-size:13px">질문, 고민, 규칙 확인을 선생님께만 보낼 수 있습니다.</p><div data-s="note" style="max-height:50vh;overflow:auto">' + (m.inbox.map(msgHTML(false)).join('') || '<p class="muted">쪽지가 없습니다.</p>') + '</div>' +
+      '<textarea data-k="note" id="note" placeholder="선생님께 쪽지 쓰기"></textarea><button class="btn" onclick="cSendBox(\'note\',\'note\',\'쪽지를 보냈습니다.\')">보내기</button></div>';
+  } else {
+    h += V.ann.slice().reverse().map(annHTML).join('') || '<p class="muted">아직 발표가 없습니다.</p>';
+  }
+  h += '<div class="row" style="justify-content:center;margin:16px 0"><button class="btn ghost sm" onclick="if(confirm(\'이 방에서 나갈까요?\'))cLeave()">방 나가기</button></div></div>';
+  paint(h);
+}
+
+setInterval(() => {
+  document.querySelectorAll('.cd').forEach(e => {
+    let ms = e.dataset.end ? (+e.dataset.end - Date.now()) : (+e.dataset.left - (Date.now() - (+e.dataset.recv)));
+    ms = Math.max(0, ms);
+    const s = Math.ceil(ms / 1000);
+    e.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    e.classList.toggle('bad', s <= 30);
+  });
+}, 250);
+
+(function init() {
+  const q = new URLSearchParams(location.search);
+  if (typeof Peer === 'undefined') {
+    document.getElementById('app').innerHTML = '<div class="wrap narrow"><div class="card">연결 도구(PeerJS)를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침하세요.</div></div>';
+    return;
+  }
+  let sc = null, sn = null;
+  try { sc = localStorage.sv_code; sn = localStorage.sv_name; } catch (e) {}
+  const qc = (q.get('code') || '').toUpperCase();
+  if (sc && sn && (!qc || qc === sc)) {
+    ccode = sc; cname = sn; MODE = 'client'; seenInbox = -1;
+    cConnect();
+    return;
+  }
+  landing(qc);
+})();
+</script>
+</body>
+</html>
